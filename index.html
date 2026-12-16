@@ -1,0 +1,2638 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Img2SVG — 圖片色塊向量化轉檔工具</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --panel: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --accent: #0ea5e9;
+    --danger: #ef4444;
+    --success: #10b981;
+    --radius: 12px;
+    --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+  }
+
+  .app {
+    display: grid;
+    grid-template-rows: 58px 1fr;
+    height: 100vh;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    z-index: 10;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 17px;
+    letter-spacing: -0.02em;
+  }
+
+  .brand-badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #2563eb, #0ea5e9);
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+  }
+
+  .brand span.sub {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    background: #f1f5f9;
+    padding: 3px 8px;
+    border-radius: 99px;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: #f8fafc; border-color: #cbd5e1; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+  }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn.active {
+    background: #eff6ff;
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+
+  /* Main Layout */
+  .main {
+    display: grid;
+    grid-template-columns: 330px 1fr;
+    height: calc(100vh - 58px);
+    overflow: hidden;
+  }
+
+  /* Sidebar */
+  aside {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .section {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 13px 14px;
+    background: #fafcff;
+  }
+
+  .section-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin: 0 0 11px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .preset-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .preset-btn {
+    padding: 7px 6px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .preset-btn:hover { border-color: #94a3b8; }
+  .preset-btn.active {
+    background: #eff6ff;
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+
+  .control {
+    margin-bottom: 12px;
+  }
+  .control:last-child { margin-bottom: 0; }
+
+  .control-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 5px;
+  }
+  .control-val {
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    color: var(--primary);
+    background: #eff6ff;
+    padding: 1px 7px;
+    border-radius: 6px;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--primary);
+    cursor: pointer;
+    margin: 2px 0;
+  }
+  input[type="range"]:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+  }
+  .toggle-row small {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 400;
+    margin-top: 1px;
+  }
+
+  .switch {
+    position: relative;
+    width: 38px;
+    height: 21px;
+    flex-shrink: 0;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: #cbd5e1;
+    border-radius: 99px;
+    transition: 0.2s;
+    cursor: pointer;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 15px;
+    height: 15px;
+    left: 3px;
+    top: 3px;
+    background: #fff;
+    border-radius: 50%;
+    transition: 0.2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .switch input:checked + .slider { background: var(--primary); }
+  .switch input:checked + .slider::before { transform: translateX(17px); }
+
+  /* Palette list */
+  .palette-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 210px;
+    overflow-y: auto;
+  }
+  .palette-empty {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    padding: 12px 0;
+  }
+  .swatch-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 12px;
+  }
+  .swatch-item.hidden-color {
+    opacity: 0.48;
+    background: #f8fafc;
+  }
+  .swatch-color-wrap {
+    position: relative;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    border: 1px solid rgba(15, 23, 42, 0.2);
+    overflow: hidden;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .swatch-color-wrap input[type="color"] {
+    position: absolute;
+    inset: -6px;
+    width: 36px;
+    height: 36px;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+  }
+  .swatch-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .swatch-hex {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-weight: 600;
+    font-size: 12px;
+  }
+  .swatch-meta {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .swatch-eye {
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .swatch-eye:hover { background: #f1f5f9; color: var(--text); }
+
+  /* Workspace / Stage */
+  .stage-wrap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .stage-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 18px;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .segmented {
+    display: inline-flex;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 9px;
+    gap: 2px;
+  }
+  .segmented button {
+    border: none;
+    background: transparent;
+    padding: 5px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .segmented button.active {
+    background: #fff;
+    color: var(--text);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  }
+
+  .stats-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .stats-bar b { color: var(--text); font-weight: 700; }
+
+  .stage {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  /* Checkerboard background for transparency */
+  .checker-bg {
+    background-color: #eef2f6;
+    background-image:
+      linear-gradient(45deg, #dce3ec 25%, transparent 25%),
+      linear-gradient(-45deg, #dce3ec 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #dce3ec 75%),
+      linear-gradient(-45deg, transparent 75%, #dce3ec 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+  }
+  .bg-white { background: #ffffff; }
+  .bg-dark { background: #1e293b; }
+
+  /* Upload Dropzone */
+  .dropzone {
+    width: 100%;
+    max-width: 560px;
+    border: 2px dashed #cbd5e1;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.92);
+    padding: 48px 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: var(--shadow);
+  }
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--primary);
+    background: #eff6ff;
+    transform: translateY(-2px);
+  }
+  .dropzone-icon {
+    width: 60px;
+    height: 60px;
+    margin: 0 auto 14px;
+    border-radius: 16px;
+    background: #eff6ff;
+    color: var(--primary);
+    display: grid;
+    place-items: center;
+  }
+  .dropzone h2 {
+    margin: 0 0 8px;
+    font-size: 19px;
+  }
+  .dropzone p {
+    margin: 0 0 18px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* Preview Grid */
+  .preview-container {
+    width: 100%;
+    height: 100%;
+    display: none;
+    gap: 16px;
+  }
+  .preview-container.visible {
+    display: grid;
+  }
+  .preview-container.mode-side {
+    grid-template-columns: 1fr 1fr;
+  }
+  .preview-container.mode-svg,
+  .preview-container.mode-orig {
+    grid-template-columns: 1fr;
+  }
+
+  .pane {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow);
+    min-height: 0;
+  }
+  .pane-label {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 5;
+    background: rgba(15, 23, 42, 0.78);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 99px;
+    backdrop-filter: blur(4px);
+    pointer-events: none;
+  }
+  .pane-hint {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    background: rgba(15, 23, 42, 0.75);
+    color: #fff;
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 99px;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .pane-body {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: auto;
+    padding: 20px;
+    position: relative;
+  }
+
+  #origCanvas {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    display: block;
+    transition: transform 0.1s ease;
+  }
+  #origCanvas.picker-active {
+    cursor: crosshair;
+  }
+
+  #svgPreviewHost {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #svgPreviewHost svg {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    display: block;
+    transition: transform 0.1s ease;
+  }
+  #svgPreviewHost.wireframe svg path {
+    fill-opacity: 0.12 !important;
+    stroke: #2563eb !important;
+    stroke-width: 1.2px !important;
+    vector-effect: non-scaling-stroke;
+  }
+
+  /* Processing overlay */
+  .loading-badge {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 20;
+    background: rgba(15, 23, 42, 0.88);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 99px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+  }
+  .loading-badge.show { display: flex; }
+  .spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 22px;
+    right: 22px;
+    background: #0f172a;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.2s ease;
+    pointer-events: none;
+    z-index: 99;
+    box-shadow: 0 8px 24px rgba(15,23,42,0.25);
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Drag overlay when image already loaded */
+  .drag-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(37, 99, 235, 0.14);
+    border: 4px dashed var(--primary);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(2px);
+    pointer-events: none;
+  }
+  .drag-overlay.show { display: flex; }
+  .drag-overlay-box {
+    background: #fff;
+    padding: 20px 34px;
+    border-radius: 14px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--primary);
+    box-shadow: 0 10px 30px rgba(37, 99, 235, 0.2);
+  }
+
+  .zoom-controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .zoom-label {
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    min-width: 44px;
+    text-align: center;
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .bg-dots {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .bg-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid #cbd5e1;
+    cursor: pointer;
+    padding: 0;
+  }
+  .bg-dot.active { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37,99,235,0.2); }
+  .bg-dot-checker {
+    background-image:
+      linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
+      linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
+      linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+    background-size: 8px 8px;
+    background-color: #fff;
+  }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+    aside { max-height: 44vh; border-right: none; border-top: 1px solid var(--border); order: 2; }
+    .preview-container.mode-side { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="brand-badge">SVG</div>
+      <div>Img2SVG 色塊向量化工具</div>
+      <span class="sub">純本機運算・免上傳</span>
+    </div>
+    <div class="header-actions">
+      <input type="file" id="fileInput" accept="image/*" hidden />
+      <button class="btn" id="btnUpload">上傳圖片</button>
+      <button class="btn" id="btnCopySvg" disabled>複製 SVG 碼</button>
+      <button class="btn btn-primary" id="btnDownloadSvg" disabled>下載 .svg 檔案</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <aside>
+      <!-- Presets -->
+      <div class="section">
+        <div class="section-title">快速預設風格</div>
+        <div class="preset-row">
+          <button class="preset-btn active" data-preset="cartoon">卡通插畫</button>
+          <button class="preset-btn" data-preset="logo">極簡 Logo</button>
+          <button class="preset-btn" data-preset="detailed">高細節</button>
+        </div>
+      </div>
+
+      <!-- Background Settings -->
+      <div class="section">
+        <div class="section-title">
+          <span>背景處理</span>
+          <button class="btn btn-sm" id="btnResetManualBg" style="display:none;">重設點擊</button>
+        </div>
+
+        <label class="toggle-row">
+          <span>
+            自動移除外圍背景
+            <small>只去外圍背景，保留圖案內部白色色塊</small>
+          </span>
+          <span class="switch">
+            <input type="checkbox" id="optAutoRemoveBg" checked />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <label class="toggle-row">
+          <span>
+            自動裁切外圍留白
+            <small>讓匯出的 SVG 緊貼圖案主體</small>
+          </span>
+          <span class="switch">
+            <input type="checkbox" id="optTrim" checked />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <div style="margin-top:8px; display:flex; gap:6px;">
+          <button class="btn btn-sm" id="btnBgPicker" style="flex:1;" disabled>
+            魔術棒：點原圖去背/還原
+          </button>
+        </div>
+      </div>
+
+      <!-- Color & Vectorization Settings -->
+      <div class="section">
+        <div class="section-title">色彩與線條參數</div>
+
+        <label class="toggle-row">
+          <span>
+            自動偵測顏色數量
+            <small>智慧辨識圖中平坦主色，排除雜色</small>
+          </span>
+          <span class="switch">
+            <input type="checkbox" id="optAutoColors" checked />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <div class="control" id="ctrlColorCountWrap">
+          <div class="control-header">
+            <span>指定顏色數量</span>
+            <span class="control-val" id="valColorCount">6</span>
+          </div>
+          <input type="range" id="optColorCount" min="2" max="24" step="1" value="6" disabled />
+        </div>
+
+        <div class="control" id="ctrlColorMergeWrap">
+          <div class="control-header">
+            <span>自動合色門檻 (ΔE)</span>
+            <span class="control-val" id="valColorMerge">10.5</span>
+          </div>
+          <input type="range" id="optColorMerge" min="5" max="25" step="0.5" value="10.5" />
+        </div>
+
+        <div class="control">
+          <div class="control-header">
+            <span>曲線平滑度</span>
+            <span class="control-val" id="valSmoothness">1.4</span>
+          </div>
+          <input type="range" id="optSmoothness" min="0.4" max="4.0" step="0.1" value="1.4" />
+        </div>
+
+        <div class="control">
+          <div class="control-header">
+            <span>去雜點最小面積 (px²)</span>
+            <span class="control-val" id="valMinArea">24</span>
+          </div>
+          <input type="range" id="optMinArea" min="2" max="200" step="2" value="24" />
+        </div>
+
+        <label class="toggle-row">
+          <span>
+            邊緣抗雜色 (Anti-Halo)
+            <small>消除 JPG 壓縮與反鋸齒邊緣雜色條</small>
+          </span>
+          <span class="switch">
+            <input type="checkbox" id="optAntiHalo" checked />
+            <span class="slider"></span>
+          </span>
+        </label>
+
+        <label class="toggle-row">
+          <span>
+            防縫隙微描邊
+            <small>消除相鄰色塊間 0.5px 瀏覽器細縫</small>
+          </span>
+          <span class="switch">
+            <input type="checkbox" id="optAntiSeam" checked />
+            <span class="slider"></span>
+          </span>
+        </label>
+      </div>
+
+      <!-- Detected Color Palette -->
+      <div class="section">
+        <div class="section-title">
+          <span>偵測到的色塊 (<span id="paletteCount">0</span>)</span>
+          <span style="font-size:11px;font-weight:500;text-transform:none;">點色票可改色</span>
+        </div>
+        <div class="palette-list" id="paletteList">
+          <div class="palette-empty">上傳圖片後將顯示所有顏色區塊</div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="stage-wrap">
+      <div class="stage-toolbar">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div class="segmented" id="viewModeSwitch">
+            <button class="active" data-mode="side">左右對比</button>
+            <button data-mode="svg">僅看 SVG</button>
+            <button data-mode="orig">僅看原圖</button>
+          </div>
+          <button class="btn btn-sm" id="btnWireframe" disabled>線框檢視</button>
+          <div class="zoom-controls">
+            <button class="btn btn-sm" id="btnZoomOut" disabled>−</button>
+            <span class="zoom-label" id="zoomLabel">100%</span>
+            <button class="btn btn-sm" id="btnZoomIn" disabled>+</button>
+            <button class="btn btn-sm" id="btnZoomReset" disabled>適應</button>
+          </div>
+          <div class="bg-dots" title="切換預覽背景色">
+            <button class="bg-dot bg-dot-checker active" data-bg="checker" title="透明棋盤格"></button>
+            <button class="bg-dot" style="background:#ffffff;" data-bg="white" title="純白背景"></button>
+            <button class="bg-dot" style="background:#1e293b;" data-bg="dark" title="深色背景"></button>
+          </div>
+        </div>
+        <div class="stats-bar" id="statsBar">
+          <span>尚未載入圖片</span>
+        </div>
+      </div>
+
+      <div class="stage checker-bg" id="stageArea">
+        <div class="loading-badge" id="loadingBadge">
+          <div class="spinner"></div>
+          <span>正在向量化運算中...</span>
+        </div>
+
+        <div class="dropzone" id="dropzone">
+          <div class="dropzone-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <h2>拖放圖片到這裡，或點擊選擇檔案</h2>
+          <p>
+            支援 PNG、JPG、WebP、BMP（也支援直接 <b>Ctrl+V</b> 貼上截圖）<br/>
+            自動辨識所有平坦色塊、去背並輸出平滑 Bezier 曲線 SVG
+          </p>
+          <button class="btn btn-primary" type="button">選擇圖片檔案</button>
+        </div>
+
+        <div class="preview-container mode-side" id="previewContainer">
+          <div class="pane checker-bg" id="origPane">
+            <div class="pane-label">原始圖片</div>
+            <div class="pane-body" id="origBody">
+              <canvas id="origCanvas"></canvas>
+            </div>
+            <div class="pane-hint" id="pickerHint" style="display:none;">
+              魔術棒模式：點擊任意區塊切換「移除背景 / 還原」
+            </div>
+          </div>
+
+          <div class="pane checker-bg" id="svgPane">
+            <div class="pane-label">轉換結果 SVG（向量色塊）</div>
+            <div class="pane-body" id="svgBody">
+              <div id="svgPreviewHost"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="drag-overlay" id="dragOverlay">
+  <div class="drag-overlay-box">放開滑鼠以載入並轉換圖片</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+   *  1. COLOR SPACE UTILITIES (sRGB <-> CIELAB)
+   * ========================================================================= */
+  const SRGB_LUT = new Float32Array(256);
+  for (let i = 0; i < 256; i++) {
+    const v = i / 255;
+    SRGB_LUT[i] = v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  }
+
+  function rgbToLab(r, g, b) {
+    const lr = SRGB_LUT[r | 0];
+    const lg = SRGB_LUT[g | 0];
+    const lb = SRGB_LUT[b | 0];
+    let x = (lr * 0.4124564 + lg * 0.3575761 + lb * 0.1804375) / 0.95047;
+    let y = (lr * 0.2126729 + lg * 0.7151522 + lb * 0.0721750);
+    let z = (lr * 0.0193339 + lg * 0.1191920 + lb * 0.9503041) / 1.08883;
+    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const fx = f(x), fy = f(y), fz = f(z);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+
+  function labDistSq(l1, a1, b1, l2, a2, b2) {
+    const dl = l1 - l2, da = a1 - a2, db = b1 - b2;
+    return dl * dl + da * da + db * db;
+  }
+
+  function rgbToHex(r, g, b) {
+    const h = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+    return '#' + h(r) + h(g) + h(b);
+  }
+
+  /* =========================================================================
+   *  2. QUANTIZATION, ANTI-HALO, DESPECKLE & SMART BACKGROUND REMOVAL
+   * ========================================================================= */
+  function computeGradientMap(rgba, w, h) {
+    const grad = new Uint16Array(w * h);
+    for (let y = 1; y < h - 1; y++) {
+      const row = y * w;
+      for (let x = 1; x < w - 1; x++) {
+        const i = (row + x) * 4;
+        const l = i - 4, r = i + 4, u = i - w * 4, d = i + w * 4;
+        const gx = Math.abs(rgba[r] - rgba[l]) + Math.abs(rgba[r + 1] - rgba[l + 1]) + Math.abs(rgba[r + 2] - rgba[l + 2]);
+        const gy = Math.abs(rgba[d] - rgba[u]) + Math.abs(rgba[d + 1] - rgba[u + 1]) + Math.abs(rgba[d + 2] - rgba[u + 2]);
+        grad[row + x] = gx > gy ? gx : gy;
+      }
+    }
+    return grad;
+  }
+
+  function extractPalette(rgba, w, h, grad, opts) {
+    const totalPx = w * h;
+    const flatGradThresh = 26;
+
+    // Collect flat interior pixels (excluding transparent pixels)
+    const maxSamples = 35000;
+    const stride = Math.max(1, Math.floor(Math.sqrt(totalPx / maxSamples)));
+    const samples = []; // [r, g, b, L, a, b_lab]
+    const allSamples = [];
+
+    for (let y = 1; y < h - 1; y += stride) {
+      const row = y * w;
+      for (let x = 1; x < w - 1; x += stride) {
+        const p = row + x;
+        const o = p * 4;
+        if (rgba[o + 3] < 128) continue;
+        const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+        const lab = rgbToLab(r, g, b);
+        const entry = [r, g, b, lab[0], lab[1], lab[2]];
+        allSamples.push(entry);
+        if (grad[p] <= flatGradThresh) {
+          samples.push(entry);
+        }
+      }
+    }
+
+    const active = samples.length >= 250 ? samples : allSamples;
+    if (active.length === 0) return [];
+
+    let centroids = []; // { r, g, b, L, a, bb, count }
+
+    if (opts.autoColors) {
+      // 3D RGB histogram binning (16x16x16 = 4096 bins) on flat pixels
+      const BINS = 16;
+      const binCount = new Int32Array(BINS * BINS * BINS);
+      const binR = new Float64Array(BINS * BINS * BINS);
+      const binG = new Float64Array(BINS * BINS * BINS);
+      const binB = new Float64Array(BINS * BINS * BINS);
+
+      for (let i = 0; i < active.length; i++) {
+        const s = active[i];
+        const idx = ((s[0] >> 4) << 8) | ((s[1] >> 4) << 4) | (s[2] >> 4);
+        binCount[idx]++;
+        binR[idx] += s[0];
+        binG[idx] += s[1];
+        binB[idx] += s[2];
+      }
+
+      const bins = [];
+      for (let i = 0; i < binCount.length; i++) {
+        if (binCount[i] > 0) {
+          const c = binCount[i];
+          const r = binR[i] / c, g = binG[i] / c, b = binB[i] / c;
+          const lab = rgbToLab(r, g, b);
+          bins.push({ r, g, b, L: lab[0], a: lab[1], bb: lab[2], count: c });
+        }
+      }
+      bins.sort((a, b) => b.count - a.count);
+
+      const mergeSq = opts.colorMerge * opts.colorMerge;
+      for (let i = 0; i < bins.length; i++) {
+        const b = bins[i];
+        let bestIdx = -1, bestDist = mergeSq;
+        for (let j = 0; j < centroids.length; j++) {
+          const c = centroids[j];
+          const d = labDistSq(b.L, b.a, b.bb, c.L, c.a, c.bb);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = j;
+          }
+        }
+        if (bestIdx >= 0) {
+          const c = centroids[bestIdx];
+          const tot = c.count + b.count;
+          c.r = (c.r * c.count + b.r * b.count) / tot;
+          c.g = (c.g * c.count + b.g * b.count) / tot;
+          c.b = (c.b * c.count + b.b * b.count) / tot;
+          const lab = rgbToLab(c.r, c.g, c.b);
+          c.L = lab[0]; c.a = lab[1]; c.bb = lab[2];
+          c.count = tot;
+        } else {
+          centroids.push({ ...b });
+        }
+      }
+
+      // Filter negligible noise clusters (keep clusters >= 0.08% of flat samples, max 20)
+      const minClusterSamples = Math.max(3, Math.floor(active.length * 0.0008));
+      centroids = centroids.filter((c, idx) => idx < 2 || c.count >= minClusterSamples).slice(0, 20);
+    } else {
+      // K-Means++ initialization for user-specified K
+      const K = Math.min(opts.colorCount, active.length);
+      // Deterministic seed: pick brightest/most frequent-like first sample
+      centroids.push({
+        r: active[0][0], g: active[0][1], b: active[0][2],
+        L: active[0][3], a: active[0][4], bb: active[0][5], count: 1
+      });
+      const minDist = new Float64Array(active.length).fill(Infinity);
+      for (let k = 1; k < K; k++) {
+        const last = centroids[k - 1];
+        let farIdx = 0, farDist = -1;
+        for (let i = 0; i < active.length; i++) {
+          const s = active[i];
+          const d = labDistSq(s[3], s[4], s[5], last.L, last.a, last.bb);
+          if (d < minDist[i]) minDist[i] = d;
+          if (minDist[i] > farDist) {
+            farDist = minDist[i];
+            farIdx = i;
+          }
+        }
+        if (farDist < 1e-3) break;
+        const s = active[farIdx];
+        centroids.push({ r: s[0], g: s[1], b: s[2], L: s[3], a: s[4], bb: s[5], count: 1 });
+      }
+    }
+
+    // Refine centroids with K-Means in CIELAB (12 iterations)
+    const K = centroids.length;
+    const sumR = new Float64Array(K);
+    const sumG = new Float64Array(K);
+    const sumB = new Float64Array(K);
+    const cnt = new Int32Array(K);
+
+    for (let iter = 0; iter < 12; iter++) {
+      sumR.fill(0); sumG.fill(0); sumB.fill(0); cnt.fill(0);
+      for (let i = 0; i < active.length; i++) {
+        const s = active[i];
+        let best = 0, bestD = Infinity;
+        for (let k = 0; k < K; k++) {
+          const c = centroids[k];
+          const d = labDistSq(s[3], s[4], s[5], c.L, c.a, c.bb);
+          if (d < bestD) { bestD = d; best = k; }
+        }
+        sumR[best] += s[0];
+        sumG[best] += s[1];
+        sumB[best] += s[2];
+        cnt[best]++;
+      }
+      let moved = 0;
+      for (let k = 0; k < K; k++) {
+        if (cnt[k] > 0) {
+          const nr = sumR[k] / cnt[k], ng = sumG[k] / cnt[k], nb = sumB[k] / cnt[k];
+          moved += Math.abs(nr - centroids[k].r) + Math.abs(ng - centroids[k].g) + Math.abs(nb - centroids[k].b);
+          centroids[k].r = nr; centroids[k].g = ng; centroids[k].b = nb;
+          const lab = rgbToLab(nr, ng, nb);
+          centroids[k].L = lab[0]; centroids[k].a = lab[1]; centroids[k].bb = lab[2];
+          centroids[k].count = cnt[k];
+        }
+      }
+      if (moved < 0.2) break;
+    }
+
+    // Final merge of very close centroids in Auto mode
+    if (opts.autoColors && centroids.length > 1) {
+      const tightMergeSq = (opts.colorMerge * 0.72) ** 2;
+      centroids.sort((a, b) => b.count - a.count);
+      const merged = [];
+      for (const c of centroids) {
+        if (c.count === 0) continue;
+        let hit = -1;
+        for (let j = 0; j < merged.length; j++) {
+          if (labDistSq(c.L, c.a, c.bb, merged[j].L, merged[j].a, merged[j].bb) < tightMergeSq) {
+            hit = j; break;
+          }
+        }
+        if (hit >= 0) {
+          const m = merged[hit];
+          const tot = m.count + c.count;
+          m.r = (m.r * m.count + c.r * c.count) / tot;
+          m.g = (m.g * m.count + c.g * c.count) / tot;
+          m.b = (m.b * m.count + c.b * c.count) / tot;
+          const lab = rgbToLab(m.r, m.g, m.b);
+          m.L = lab[0]; m.a = lab[1]; m.bb = lab[2];
+          m.count = tot;
+        } else {
+          merged.push(c);
+        }
+      }
+      centroids = merged;
+    }
+
+    // Snap near-pure black / white cleanly if very close (common JPEG lift like #050505 or #fdfdfd)
+    return centroids.filter(c => c.count > 0).map(c => {
+      let r = Math.round(c.r), g = Math.round(c.g), b = Math.round(c.b);
+      if (r <= 12 && g <= 12 && b <= 12) { r = 0; g = 0; b = 0; }
+      else if (r >= 247 && g >= 247 && b >= 247) { r = 255; g = 255; b = 255; }
+      const lab = rgbToLab(r, g, b);
+      return { r, g, b, L: lab[0], a: lab[1], bb: lab[2], hex: rgbToHex(r, g, b) };
+    });
+  }
+
+  function quantizePixels(rgba, w, h, palette) {
+    const n = w * h;
+    const labels = new Int16Array(n);
+    const K = palette.length;
+    if (K === 0) { labels.fill(-1); return labels; }
+
+    // 5-bit per channel RGB -> palette index cache (32768 entries)
+    const lut = new Int16Array(32768).fill(-2);
+
+    for (let i = 0; i < n; i++) {
+      const o = i * 4;
+      if (rgba[o + 3] < 128) {
+        labels[i] = -1;
+        continue;
+      }
+      const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+      const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      let lbl = lut[key];
+      if (lbl === -2) {
+        const lab = rgbToLab((r & 0xf8) + 4, (g & 0xf8) + 4, (b & 0xf8) + 4);
+        let best = 0, bestD = Infinity;
+        for (let k = 0; k < K; k++) {
+          const p = palette[k];
+          const d = labDistSq(lab[0], lab[1], lab[2], p.L, p.a, p.bb);
+          if (d < bestD) { bestD = d; best = k; }
+        }
+        lbl = best;
+        lut[key] = lbl;
+      }
+      labels[i] = lbl;
+    }
+    return labels;
+  }
+
+  /**
+   * Anti-Halo Pass:
+   * Eliminates 1-2px false third-color fringes (e.g. gray/brown pixels between black & white/orange)
+   * caused by anti-aliasing or JPEG compression.
+   */
+  function removeAntiAliasingHalos(labels, rgba, grad, w, h, palette) {
+    const K = palette.length;
+    if (K < 3) return;
+    const flatThresh = 24;
+    const out = new Int16Array(labels);
+    const flatCounts = new Int32Array(K);
+
+    for (let pass = 0; pass < 2; pass++) {
+      const src = pass === 0 ? labels : out;
+      const dst = pass === 0 ? out : labels;
+      dst.set(src);
+
+      for (let y = 2; y < h - 2; y++) {
+        const row = y * w;
+        for (let x = 2; x < w - 2; x++) {
+          const p = row + x;
+          const cur = src[p];
+          if (cur < 0) continue;
+          if (grad[p] < flatThresh) continue; // Interior flat pixel: trust it
+
+          // Count flat pixels per color in 5x5 neighborhood
+          flatCounts.fill(0);
+          for (let dy = -2; dy <= 2; dy++) {
+            const nr = (y + dy) * w;
+            for (let dx = -2; dx <= 2; dx++) {
+              const np = nr + x + dx;
+              const nl = src[np];
+              if (nl >= 0 && grad[np] < flatThresh) {
+                flatCounts[nl]++;
+              }
+            }
+          }
+
+          // If current color has solid flat support nearby, it's real (not a halo)
+          if (flatCounts[cur] >= 3) continue;
+
+          // Find top 2 flat-supported colors in 5x5 window
+          let c1 = -1, n1 = 0, c2 = -1, n2 = 0;
+          for (let k = 0; k < K; k++) {
+            const cnt = flatCounts[k];
+            if (cnt > n1) { c2 = c1; n2 = n1; c1 = k; n1 = cnt; }
+            else if (cnt > n2) { c2 = k; n2 = cnt; }
+          }
+
+          if (c1 < 0) continue;
+          const o = p * 4;
+          const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+
+          if (c2 >= 0 && n2 >= 2) {
+            // Check if pixel RGB lies near the line segment connecting palette[c1] and palette[c2]
+            const p1 = palette[c1], p2 = palette[c2];
+            const vx = p2.r - p1.r, vy = p2.g - p1.g, vz = p2.b - p1.b;
+            const lenSq = vx * vx + vy * vy + vz * vz;
+            if (lenSq > 100) {
+              const t = ((r - p1.r) * vx + (g - p1.g) * vy + (b - p1.b) * vz) / lenSq;
+              if (t >= -0.15 && t <= 1.15) {
+                const tc = Math.max(0, Math.min(1, t));
+                const px = p1.r + tc * vx - r;
+                const py = p1.g + tc * vy - g;
+                const pz = p1.b + tc * vz - b;
+                const perpDistSq = px * px + py * py + pz * pz;
+                if (perpDistSq < 45 * 45) {
+                  // Snap to closer of c1 or c2 in perceptual Lab space
+                  const lab = rgbToLab(r, g, b);
+                  const d1 = labDistSq(lab[0], lab[1], lab[2], p1.L, p1.a, p1.bb);
+                  const d2 = labDistSq(lab[0], lab[1], lab[2], p2.L, p2.a, p2.bb);
+                  dst[p] = d1 <= d2 ? c1 : c2;
+                }
+              }
+            }
+          } else if (n1 >= 8) {
+            // Surrounded almost entirely by one flat color c1
+            dst[p] = c1;
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * 4-Connected Component Labeling
+   */
+  function findConnectedComponents(labels, w, h) {
+    const n = w * h;
+    const compId = new Int32Array(n).fill(-1);
+    const queue = new Int32Array(n);
+    const comps = []; // { id, color, area, touchesBorder, borderCount, edgesMask, minX, minY, maxX, maxY, seedPixel }
+
+    for (let i = 0; i < n; i++) {
+      if (compId[i] !== -1) continue;
+      const color = labels[i];
+      if (color < 0) continue;
+
+      const id = comps.length;
+      let head = 0, tail = 0;
+      queue[tail++] = i;
+      compId[i] = id;
+
+      let area = 0;
+      let borderCount = 0;
+      let edgesMask = 0; // 1:top, 2:right, 4:bottom, 8:left
+      let minX = w, minY = h, maxX = 0, maxY = 0;
+
+      while (head < tail) {
+        const cur = queue[head++];
+        const x = cur % w;
+        const y = (cur - x) / w;
+        area++;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+
+        let onBorder = false;
+        if (y === 0) { edgesMask |= 1; onBorder = true; }
+        if (x === w - 1) { edgesMask |= 2; onBorder = true; }
+        if (y === h - 1) { edgesMask |= 4; onBorder = true; }
+        if (x === 0) { edgesMask |= 8; onBorder = true; }
+        if (onBorder) borderCount++;
+
+        if (x > 0) {
+          const nb = cur - 1;
+          if (compId[nb] === -1 && labels[nb] === color) { compId[nb] = id; queue[tail++] = nb; }
+        }
+        if (x < w - 1) {
+          const nb = cur + 1;
+          if (compId[nb] === -1 && labels[nb] === color) { compId[nb] = id; queue[tail++] = nb; }
+        }
+        if (y > 0) {
+          const nb = cur - w;
+          if (compId[nb] === -1 && labels[nb] === color) { compId[nb] = id; queue[tail++] = nb; }
+        }
+        if (y < h - 1) {
+          const nb = cur + w;
+          if (compId[nb] === -1 && labels[nb] === color) { compId[nb] = id; queue[tail++] = nb; }
+        }
+      }
+
+      comps.push({
+        id, color, area,
+        touchesBorder: borderCount > 0,
+        borderCount, edgesMask,
+        minX, minY, maxX, maxY,
+        seedPixel: i
+      });
+    }
+
+    return { compId, comps };
+  }
+
+  /**
+   * Remove tiny speckles (< minArea) by absorbing them into their dominant neighbor label
+   */
+  function despeckleLabels(labels, w, h, minArea, paletteLen) {
+    if (minArea <= 1) return;
+    const { compId, comps } = findConnectedComponents(labels, w, h);
+    const n = w * h;
+    const small = new Uint8Array(comps.length);
+    let hasSmall = false;
+    for (let i = 0; i < comps.length; i++) {
+      if (comps[i].area < minArea) {
+        small[i] = 1;
+        hasSmall = true;
+      }
+    }
+    if (!hasSmall) return;
+
+    // For each small component, tally neighboring non-small labels
+    const neighborTally = new Map();
+    for (let i = 0; i < n; i++) {
+      const cid = compId[i];
+      if (cid < 0 || !small[cid]) continue;
+      const x = i % w, y = (i - x) / w;
+      let counts = neighborTally.get(cid);
+      if (!counts) { counts = new Int32Array(paletteLen + 1); neighborTally.set(cid, counts); }
+      const check = (nb) => {
+        const ncid = compId[nb];
+        if (ncid === cid) return;
+        const nl = labels[nb];
+        counts[nl + 1]++;
+      };
+      if (x > 0) check(i - 1);
+      if (x < w - 1) check(i + 1);
+      if (y > 0) check(i - w);
+      if (y < h - 1) check(i + w);
+    }
+
+    const remap = new Int16Array(comps.length).fill(-2);
+    for (const [cid, counts] of neighborTally.entries()) {
+      let bestLbl = -1, bestCnt = -1;
+      for (let k = 0; k < counts.length; k++) {
+        if (counts[k] > bestCnt) { bestCnt = counts[k]; bestLbl = k - 1; }
+      }
+      remap[cid] = bestLbl;
+    }
+
+    for (let i = 0; i < n; i++) {
+      const cid = compId[i];
+      if (cid >= 0 && small[cid] && remap[cid] !== -2) {
+        labels[i] = remap[cid];
+      }
+    }
+  }
+
+  /**
+   * Gentle 3x3 Majority filter to remove 1px staircase teeth without erasing thin strokes
+   */
+  function smoothLabelEdges(labels, w, h) {
+    const out = new Int16Array(labels);
+    for (let y = 1; y < h - 1; y++) {
+      const row = y * w;
+      for (let x = 1; x < w - 1; x++) {
+        const p = row + x;
+        const c = labels[p];
+        const l = labels[p - 1], r = labels[p + 1], u = labels[p - w], d = labels[p + w];
+        // Only flip isolated 1px spikes (3 or 4 orthogonal neighbors agree on a different label)
+        if (l === r && r === u && l !== c) { out[p] = l; continue; }
+        if (l === r && r === d && l !== c) { out[p] = l; continue; }
+        if (u === d && d === l && u !== c) { out[p] = u; continue; }
+        if (u === d && d === r && u !== c) { out[p] = u; continue; }
+      }
+    }
+    labels.set(out);
+  }
+
+  /**
+   * Smart outer background removal:
+   * Removes border-touching components (like outer gray background AND white bottom strip),
+   * while 100% preserving inner color blocks (like the clownfish's white stripes & eye glint).
+   */
+  function applyBackgroundRemoval(labels, w, h, autoRemoveBg, manualBgToggles) {
+    const { compId, comps } = findConnectedComponents(labels, w, h);
+    const perimeter = 2 * (w + h);
+    const removeComp = new Uint8Array(comps.length);
+
+    if (autoRemoveBg) {
+      for (let i = 0; i < comps.length; i++) {
+        const c = comps[i];
+        if (!c.touchesBorder) continue;
+        // Count how many distinct image edges (top/right/bottom/left) this component touches
+        const edgeBits = ((c.edgesMask & 1) ? 1 : 0) + ((c.edgesMask & 2) ? 1 : 0) +
+                         ((c.edgesMask & 4) ? 1 : 0) + ((c.edgesMask & 8) ? 1 : 0);
+        // Remove if it touches >= 2 image edges (corners/margins) OR spans >= 12% of the perimeter
+        if (edgeBits >= 2 || c.borderCount >= perimeter * 0.12) {
+          removeComp[i] = 1;
+        }
+      }
+      // Safety: never remove ALL components (e.g. solid-color image)
+      let kept = 0;
+      for (let i = 0; i < comps.length; i++) if (!removeComp[i]) kept++;
+      if (kept === 0) removeComp.fill(0);
+    }
+
+    // Apply user's manual magic-wand click toggles (stored as normalized [nx, ny] coordinates)
+    if (manualBgToggles && manualBgToggles.length > 0) {
+      for (const pt of manualBgToggles) {
+        const px = Math.max(0, Math.min(w - 1, Math.round(pt.nx * (w - 1))));
+        const py = Math.max(0, Math.min(h - 1, Math.round(pt.ny * (h - 1))));
+        const cid = compId[py * w + px];
+        if (cid >= 0) {
+          removeComp[cid] = removeComp[cid] ? 0 : 1;
+        }
+      }
+    }
+
+    const out = new Int16Array(labels);
+    for (let i = 0; i < out.length; i++) {
+      const cid = compId[i];
+      if (cid >= 0 && removeComp[cid]) {
+        out[i] = -1;
+      }
+    }
+    return out;
+  }
+
+  /* =========================================================================
+   *  3. SHARED TOPOLOGICAL BOUNDARY GRAPH + SCHNEIDER CUBIC BEZIER FITTER
+   * ========================================================================= */
+
+  // Smooth a polyline (pixel staircase -> subpixel curve) while locking endpoints & clamping drift
+  function smoothPolyline(pts, isClosed, iterations) {
+    const n = pts.length;
+    if (n <= 2) return pts.map(p => ({ x: p.x, y: p.y }));
+    const orig = pts;
+    let cur = pts.map(p => ({ x: p.x, y: p.y }));
+    let nxt = pts.map(p => ({ x: p.x, y: p.y }));
+
+    for (let iter = 0; iter < iterations; iter++) {
+      for (let i = 0; i < n; i++) {
+        if (!isClosed && (i === 0 || i === n - 1)) {
+          nxt[i].x = orig[i].x;
+          nxt[i].y = orig[i].y;
+          continue;
+        }
+        const prev = cur[(i - 1 + n) % n];
+        const curr = cur[i];
+        const next = cur[(i + 1) % n];
+        let nx = 0.25 * prev.x + 0.5 * curr.x + 0.25 * next.x;
+        let ny = 0.25 * prev.y + 0.5 * curr.y + 0.25 * next.y;
+        // Clamp within ±0.55px of original grid vertex to guarantee zero self-intersection
+        const dx = nx - orig[i].x, dy = ny - orig[i].y;
+        if (dx > 0.55) nx = orig[i].x + 0.55;
+        else if (dx < -0.55) nx = orig[i].x - 0.55;
+        if (dy > 0.55) ny = orig[i].y + 0.55;
+        else if (dy < -0.55) ny = orig[i].y - 0.55;
+        nxt[i].x = nx;
+        nxt[i].y = ny;
+      }
+      const tmp = cur; cur = nxt; nxt = tmp;
+    }
+    return cur;
+  }
+
+  // Detect true macro corners (ignoring small staircase turns) using a chord window
+  function detectCorners(pts, isClosed, cornerCosThresh) {
+    const n = pts.length;
+    const minWindow = 4;
+    if (n < minWindow * 2 + 1) return [];
+
+    const candidates = new Float32Array(n).fill(2); // store cos(angle); sharper = higher cos
+    const win = Math.min(7, Math.max(3, Math.floor(n / 6)));
+
+    const start = isClosed ? 0 : win;
+    const end = isClosed ? n : n - win;
+
+    for (let i = start; i < end; i++) {
+      const pPrev = pts[(i - win + n) % n];
+      const pCur = pts[i];
+      const pNext = pts[(i + win) % n];
+      const v1x = pPrev.x - pCur.x, v1y = pPrev.y - pCur.y;
+      const v2x = pNext.x - pCur.x, v2y = pNext.y - pCur.y;
+      const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+      if (l1 < 1.5 || l2 < 1.5) continue;
+      // Angle between incoming backward vector and outgoing forward vector:
+      // straight line => dot = -1 (180°); 90° corner => dot = 0; sharp tip => dot > 0
+      const cosA = (v1x * v2x + v1y * v2y) / (l1 * l2);
+      if (cosA > cornerCosThresh) {
+        candidates[i] = cosA;
+      }
+    }
+
+    // Non-maximum suppression within ±win
+    const corners = [];
+    for (let i = start; i < end; i++) {
+      const val = candidates[i];
+      if (val === 2) continue;
+      let isMax = true;
+      for (let k = -win; k <= win; k++) {
+        if (k === 0) continue;
+        const j = i + k;
+        if (!isClosed && (j < 0 || j >= n)) continue;
+        const jj = (j + n) % n;
+        if (candidates[jj] !== 2 && (candidates[jj] > val || (candidates[jj] === val && jj < i))) {
+          isMax = false;
+          break;
+        }
+      }
+      if (isMax) corners.push(i);
+    }
+    return corners;
+  }
+
+  // ---- Schneider's Cubic Bezier Curve Fitting ----
+  function vDist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function vNorm(x, y) {
+    const l = Math.hypot(x, y);
+    return l > 1e-9 ? { x: x / l, y: y / l } : { x: 1, y: 0 };
+  }
+
+  function evalBezier(q, t) {
+    const mt = 1 - t;
+    const mt2 = mt * mt, t2 = t * t;
+    const b0 = mt2 * mt, b1 = 3 * mt2 * t, b2 = 3 * mt * t2, b3 = t2 * t;
+    return {
+      x: b0 * q[0].x + b1 * q[1].x + b2 * q[2].x + b3 * q[3].x,
+      y: b0 * q[0].y + b1 * q[1].y + b2 * q[2].y + b3 * q[3].y
+    };
+  }
+
+  function evalBezierD1(q, t) {
+    const mt = 1 - t;
+    const a = 3 * mt * mt, b = 6 * mt * t, c = 3 * t * t;
+    return {
+      x: a * (q[1].x - q[0].x) + b * (q[2].x - q[1].x) + c * (q[3].x - q[2].x),
+      y: a * (q[1].y - q[0].y) + b * (q[2].y - q[1].y) + c * (q[3].y - q[2].y)
+    };
+  }
+
+  function evalBezierD2(q, t) {
+    const mt = 1 - t;
+    return {
+      x: 6 * mt * (q[2].x - 2 * q[1].x + q[0].x) + 6 * t * (q[3].x - 2 * q[2].x + q[1].x),
+      y: 6 * mt * (q[2].y - 2 * q[1].y + q[0].y) + 6 * t * (q[3].y - 2 * q[2].y + q[1].y)
+    };
+  }
+
+  function chordLengthParam(pts, first, last) {
+    const n = last - first + 1;
+    const u = new Float64Array(n);
+    u[0] = 0;
+    for (let i = 1; i < n; i++) {
+      u[i] = u[i - 1] + vDist(pts[first + i], pts[first + i - 1]);
+    }
+    const tot = u[n - 1] || 1;
+    for (let i = 1; i < n; i++) u[i] /= tot;
+    return u;
+  }
+
+  function generateBezier(pts, first, last, u, tHat1, tHat2) {
+    const n = last - first + 1;
+    const p0 = pts[first], p3 = pts[last];
+    let c00 = 0, c01 = 0, c11 = 0, x0 = 0, x1 = 0;
+
+    for (let i = 0; i < n; i++) {
+      const t = u[i], mt = 1 - t;
+      const b0 = mt * mt * mt;
+      const b1 = 3 * mt * mt * t;
+      const b2 = 3 * mt * t * t;
+      const b3 = t * t * t;
+
+      const a1x = tHat1.x * b1, a1y = tHat1.y * b1;
+      const a2x = tHat2.x * b2, a2y = tHat2.y * b2;
+
+      c00 += a1x * a1x + a1y * a1y;
+      c01 += a1x * a2x + a1y * a2y;
+      c11 += a2x * a2x + a2y * a2y;
+
+      const b01 = b0 + b1, b23 = b2 + b3;
+      const tx = pts[first + i].x - (p0.x * b01 + p3.x * b23);
+      const ty = pts[first + i].y - (p0.y * b01 + p3.y * b23);
+
+      x0 += a1x * tx + a1y * ty;
+      x1 += a2x * tx + a2y * ty;
+    }
+
+    const detC0C1 = c00 * c11 - c01 * c01;
+    const detC0X = c00 * x1 - c01 * x0;
+    const detXC1 = x0 * c11 - x1 * c01;
+
+    let alphaL = Math.abs(detC0C1) > 1e-9 ? detXC1 / detC0C1 : 0;
+    let alphaR = Math.abs(detC0C1) > 1e-9 ? detC0X / detC0C1 : 0;
+
+    const segLen = vDist(p0, p3);
+    const eps = 1e-6 * segLen;
+    if (alphaL < eps || alphaR < eps || alphaL > segLen * 1.4 || alphaR > segLen * 1.4) {
+      alphaL = alphaR = segLen / 3;
+    }
+
+    return [
+      p0,
+      { x: p0.x + tHat1.x * alphaL, y: p0.y + tHat1.y * alphaL },
+      { x: p3.x + tHat2.x * alphaR, y: p3.y + tHat2.y * alphaR },
+      p3
+    ];
+  }
+
+  function computeMaxError(pts, first, last, bez, u) {
+    let maxDistSq = 0;
+    let split = Math.floor((first + last) / 2);
+    for (let i = first + 1; i < last; i++) {
+      const p = evalBezier(bez, u[i - first]);
+      const dx = p.x - pts[i].x, dy = p.y - pts[i].y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= maxDistSq) {
+        maxDistSq = d2;
+        split = i;
+      }
+    }
+    return { maxDistSq, split };
+  }
+
+  function reparameterize(pts, first, last, u, bez) {
+    const n = last - first + 1;
+    const uPrime = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const ui = u[i];
+      const q = evalBezier(bez, ui);
+      const q1 = evalBezierD1(bez, ui);
+      const q2 = evalBezierD2(bez, ui);
+      const dx = q.x - pts[first + i].x, dy = q.y - pts[first + i].y;
+      const num = dx * q1.x + dy * q1.y;
+      const den = q1.x * q1.x + q1.y * q1.y + dx * q2.x + dy * q2.y;
+      let nextU = Math.abs(den) > 1e-9 ? ui - num / den : ui;
+      if (nextU < 0) nextU = 0;
+      else if (nextU > 1) nextU = 1;
+      uPrime[i] = nextU;
+    }
+    return uPrime;
+  }
+
+  // Check if a cubic Bezier is flat enough to be emitted as a crisp line segment
+  function isNearlyLine(bez, tol) {
+    const p0 = bez[0], p3 = bez[3];
+    const vx = p3.x - p0.x, vy = p3.y - p0.y;
+    const len = Math.hypot(vx, vy);
+    if (len < 1e-4) return true;
+    const d1 = Math.abs((bez[1].x - p0.x) * vy - (bez[1].y - p0.y) * vx) / len;
+    const d2 = Math.abs((bez[2].x - p0.x) * vy - (bez[2].y - p0.y) * vx) / len;
+    return d1 <= tol && d2 <= tol;
+  }
+
+  function fitCubicRecursive(pts, first, last, tHat1, tHat2, errorSq, outSegs, depth) {
+    const n = last - first + 1;
+    if (n <= 2 || depth > 14) {
+      outSegs.push({ type: 'L', p0: pts[first], p3: pts[last] });
+      return;
+    }
+
+    let u = chordLengthParam(pts, first, last);
+    let bez = generateBezier(pts, first, last, u, tHat1, tHat2);
+    let { maxDistSq, split } = computeMaxError(pts, first, last, bez, u);
+
+    if (maxDistSq <= errorSq) {
+      if (isNearlyLine(bez, 0.3)) {
+        outSegs.push({ type: 'L', p0: bez[0], p3: bez[3] });
+      } else {
+        outSegs.push({ type: 'C', p0: bez[0], p1: bez[1], p2: bez[2], p3: bez[3] });
+      }
+      return;
+    }
+
+    const iterErrSq = errorSq * 4;
+    if (maxDistSq < iterErrSq) {
+      for (let i = 0; i < 4; i++) {
+        const uPrime = reparameterize(pts, first, last, u, bez);
+        bez = generateBezier(pts, first, last, uPrime, tHat1, tHat2);
+        const res = computeMaxError(pts, first, last, bez, uPrime);
+        maxDistSq = res.maxDistSq;
+        split = res.split;
+        if (maxDistSq <= errorSq) {
+          if (isNearlyLine(bez, 0.3)) {
+            outSegs.push({ type: 'L', p0: bez[0], p3: bez[3] });
+          } else {
+            outSegs.push({ type: 'C', p0: bez[0], p1: bez[1], p2: bez[2], p3: bez[3] });
+          }
+          return;
+        }
+        u = uPrime;
+      }
+    }
+
+    if (split <= first) split = first + 1;
+    if (split >= last) split = last - 1;
+
+    // Smooth center tangent (pointing backward for left half, forward negated for right half)
+    const span = Math.min(2, split - first, last - split);
+    const v1 = vNorm(pts[split - span].x - pts[split].x, pts[split - span].y - pts[split].y);
+    const v2 = vNorm(pts[split].x - pts[split + span].x, pts[split].y - pts[split + span].y);
+    const tCenter = vNorm(v1.x + v2.x, v1.y + v2.y);
+    const tCenterNeg = { x: -tCenter.x, y: -tCenter.y };
+
+    fitCubicRecursive(pts, first, split, tHat1, tCenter, errorSq, outSegs, depth + 1);
+    fitCubicRecursive(pts, split, last, tCenterNeg, tHat2, errorSq, outSegs, depth + 1);
+  }
+
+  function fitOpenSubArc(subPts, errorSq, outSegs) {
+    const n = subPts.length;
+    if (n <= 1) return;
+    if (n === 2) {
+      outSegs.push({ type: 'L', p0: subPts[0], p3: subPts[1] });
+      return;
+    }
+    const look = Math.min(3, n - 1);
+    const tHat1 = vNorm(subPts[look].x - subPts[0].x, subPts[look].y - subPts[0].y);
+    const tHat2 = vNorm(subPts[n - 1 - look].x - subPts[n - 1].x, subPts[n - 1 - look].y - subPts[n - 1].y);
+    fitCubicRecursive(subPts, 0, n - 1, tHat1, tHat2, errorSq, outSegs, 0);
+  }
+
+  function fitChainToSegments(rawPts, isClosed, smoothness) {
+    const smoothIter = Math.max(2, Math.min(10, Math.round(smoothness * 3.5)));
+    const pts = smoothPolyline(rawPts, isClosed, smoothIter);
+    const errorSq = smoothness * smoothness;
+    const segs = [];
+    const cornerCos = -0.48; // corners sharper than ~119°
+
+    if (!isClosed) {
+      if (pts.length <= 2) {
+        return [{ type: 'L', p0: pts[0], p3: pts[pts.length - 1] }];
+      }
+      const corners = detectCorners(pts, false, cornerCos);
+      const cuts = [0, ...corners, pts.length - 1];
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const a = cuts[i], b = cuts[i + 1];
+        if (b > a) {
+          fitOpenSubArc(pts.slice(a, b + 1), errorSq, segs);
+        }
+      }
+    } else {
+      // Closed loop: pts[0..n-1] (last point connects back to pts[0])
+      const n = pts.length;
+      if (n <= 3) {
+        for (let i = 0; i < n; i++) segs.push({ type: 'L', p0: pts[i], p3: pts[(i + 1) % n] });
+        return segs;
+      }
+      let corners = detectCorners(pts, true, cornerCos);
+      if (corners.length === 0) {
+        // Smooth closed loop (like circle/oval eye): split cleanly at leftmost & rightmost points
+        let minIdx = 0, maxIdx = 0;
+        for (let i = 1; i < n; i++) {
+          if (pts[i].x < pts[minIdx].x) minIdx = i;
+          if (pts[i].x > pts[maxIdx].x) maxIdx = i;
+        }
+        if (minIdx === maxIdx) {
+          corners = [0, Math.floor(n / 2)];
+        } else {
+          corners = minIdx < maxIdx ? [minIdx, maxIdx] : [maxIdx, minIdx];
+        }
+        // Fit with smooth C1 tangents at the artificial split points
+        for (let c = 0; c < corners.length; c++) {
+          const a = corners[c];
+          const b = corners[(c + 1) % corners.length];
+          const sub = [];
+          for (let idx = a; ; idx = (idx + 1) % n) {
+            sub.push(pts[idx]);
+            if (idx === b) break;
+          }
+          if (sub.length < 2) continue;
+          const span = Math.min(2, Math.floor(n / 4) || 1);
+          const tA = vNorm(pts[(a + span) % n].x - pts[(a - span + n) % n].x,
+                           pts[(a + span) % n].y - pts[(a - span + n) % n].y);
+          const tB = vNorm(pts[(b - span + n) % n].x - pts[(b + span) % n].x,
+                           pts[(b - span + n) % n].y - pts[(b + span) % n].y);
+          fitCubicRecursive(sub, 0, sub.length - 1, tA, tB, errorSq, segs, 0);
+        }
+      } else if (corners.length === 1) {
+        // Single-corner closed loop (e.g. teardrop/head/fin): split at the corner and the farthest opposite point
+        const c0 = corners[0];
+        let opp = (c0 + Math.floor(n / 2)) % n;
+        let maxD = -1;
+        for (let i = 0; i < n; i++) {
+          if (i === c0) continue;
+          const d = vDist(pts[c0], pts[i]);
+          if (d > maxD) { maxD = d; opp = i; }
+        }
+        const sub1 = [], sub2 = [];
+        for (let idx = c0; ; idx = (idx + 1) % n) { sub1.push(pts[idx]); if (idx === opp) break; }
+        for (let idx = opp; ; idx = (idx + 1) % n) { sub2.push(pts[idx]); if (idx === c0) break; }
+        const span = Math.min(2, Math.floor(n / 4) || 1);
+        const tOppFwd = vNorm(pts[(opp + span) % n].x - pts[(opp - span + n) % n].x,
+                              pts[(opp + span) % n].y - pts[(opp - span + n) % n].y);
+        const tOppBwd = { x: -tOppFwd.x, y: -tOppFwd.y };
+        const look1 = Math.min(3, sub1.length - 1);
+        const tStart = vNorm(sub1[look1].x - sub1[0].x, sub1[look1].y - sub1[0].y);
+        const look2 = Math.min(3, sub2.length - 1);
+        const tEnd = vNorm(sub2[sub2.length - 1 - look2].x - sub2[sub2.length - 1].x,
+                           sub2[sub2.length - 1 - look2].y - sub2[sub2.length - 1].y);
+        fitCubicRecursive(sub1, 0, sub1.length - 1, tStart, tOppBwd, errorSq, segs, 0);
+        fitCubicRecursive(sub2, 0, sub2.length - 1, tOppFwd, tEnd, errorSq, segs, 0);
+      } else {
+        // Loop has 2+ real corners: fit between consecutive corners
+        for (let c = 0; c < corners.length; c++) {
+          const a = corners[c];
+          const b = corners[(c + 1) % corners.length];
+          const sub = [];
+          for (let idx = a; ; idx = (idx + 1) % n) {
+            sub.push(pts[idx]);
+            if (idx === b) break;
+          }
+          fitOpenSubArc(sub, errorSq, segs);
+        }
+      }
+    }
+
+    // Ironclad safety fallback: guarantee no non-empty chain ever produces 0 segments
+    if (segs.length === 0 && pts.length >= 2) {
+      const limit = isClosed ? pts.length : pts.length - 1;
+      for (let i = 0; i < limit; i++) {
+        segs.push({ type: 'L', p0: pts[i], p3: pts[(i + 1) % pts.length] });
+      }
+    }
+    return segs;
+  }
+
+  /**
+   * Build the Shared Planar Boundary Graph for all 4-connected foreground regions,
+   * fit each shared arc ONCE into Bezier segments, and assemble exact closed paths per region.
+   */
+  function vectorizeRegions(labels, w, h, palette, opts) {
+    // Label 4-connected foreground regions (each gets unique regionId >= 0; background is -1)
+    const { compId, comps } = findConnectedComponents(labels, w, h);
+    if (comps.length === 0) return { paths: [], bbox: { minX: 0, minY: 0, maxX: w, maxY: h } };
+
+    const W1 = w + 1;
+    const vKey = (vx, vy) => vy * W1 + vx;
+
+    // 1. Collect all undirected boundary unit edges and vertex degrees
+    // Each boundary edge stores { u, v, rRight, rLeft } for direction u -> v
+    // Convention: for pixel (x,y) with region r:
+    //   Top edge:    (x,y) -> (x+1,y),   rRight = r(x,y),   rLeft = r(x,y-1)
+    //   Left edge:   (x,y+1) -> (x,y),   rRight = r(x,y),   rLeft = r(x-1,y)
+    // We iterate all horizontal cracks (y=0..h, x=0..w-1) and vertical cracks (x=0..w, y=0..h-1)
+    const edges = [];
+    const vertAdj = new Map(); // vKey -> array of edge indices
+
+    const addEdge = (ux, uy, vx, vy, rRight, rLeft) => {
+      const idx = edges.length;
+      const uk = vKey(ux, uy), vk = vKey(vx, vy);
+      edges.push({ uk, vk, ux, uy, vx, vy, rRight, rLeft, used: false });
+      let a = vertAdj.get(uk); if (!a) { a = []; vertAdj.set(uk, a); } a.push(idx);
+      let b = vertAdj.get(vk); if (!b) { b = []; vertAdj.set(vk, b); } b.push(idx);
+    };
+
+    // Horizontal cracks at y = 0..h, x = 0..w-1: direction (x,y) -> (x+1,y)
+    // Right side (south) is (x, y), Left side (north) is (x, y-1)
+    for (let y = 0; y <= h; y++) {
+      for (let x = 0; x < w; x++) {
+        const rSouth = y < h ? compId[y * w + x] : -1;
+        const rNorth = y > 0 ? compId[(y - 1) * w + x] : -1;
+        if (rSouth !== rNorth) {
+          addEdge(x, y, x + 1, y, rSouth, rNorth);
+        }
+      }
+    }
+
+    // Vertical cracks at x = 0..w, y = 0..h-1: direction (x,y+1) -> (x,y)
+    // Right side (east) is (x, y), Left side (west) is (x-1, y)
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x <= w; x++) {
+        const rEast = x < w ? compId[y * w + x] : -1;
+        const rWest = x > 0 ? compId[y * w + x - 1] : -1;
+        if (rEast !== rWest) {
+          addEdge(x, y + 1, x, y, rEast, rWest);
+        }
+      }
+    }
+
+    // 2. Decompose into maximal chains (arcs) terminated at junction vertices (deg !== 2)
+    //    and isolated closed loops (all vertices deg === 2).
+    const chains = []; // { id, startV, endV, isClosed, rRight, rLeft, pts, segs }
+
+    const traceChain = (startEdgeIdx, startVk) => {
+      const e0 = edges[startEdgeIdx];
+      e0.used = true;
+      const forward0 = e0.uk === startVk;
+      const rRight = forward0 ? e0.rRight : e0.rLeft;
+      const rLeft = forward0 ? e0.rLeft : e0.rRight;
+
+      const pts = [
+        forward0 ? { x: e0.ux, y: e0.uy } : { x: e0.vx, y: e0.vy },
+        forward0 ? { x: e0.vx, y: e0.vy } : { x: e0.ux, y: e0.uy }
+      ];
+      let curVk = forward0 ? e0.vk : e0.uk;
+
+      while (true) {
+        const adj = vertAdj.get(curVk);
+        if (adj.length !== 2) break; // reached a junction
+        const nextEdgeIdx = adj[0] === startEdgeIdx && pts.length === 2 ? adj[1] :
+                            (edges[adj[0]].used ? (edges[adj[1]].used ? -1 : adj[1]) : adj[0]);
+        if (nextEdgeIdx === -1) break; // closed loop back to startVk
+        const ne = edges[nextEdgeIdx];
+        ne.used = true;
+        const fwd = ne.uk === curVk;
+        curVk = fwd ? ne.vk : ne.uk;
+        pts.push(fwd ? { x: ne.vx, y: ne.vy } : { x: ne.ux, y: ne.uy });
+        if (curVk === startVk) break;
+      }
+
+      const isClosed = curVk === startVk && vertAdj.get(startVk).length === 2;
+      if (isClosed) {
+        pts.pop(); // remove duplicate closing vertex for closed loop representation
+      }
+      const id = chains.length;
+      chains.push({ id, startV: startVk, endV: curVk, isClosed, rRight, rLeft, pts, segs: null });
+    };
+
+    // First trace all open chains starting from junction vertices (deg !== 2)
+    for (const [vk, adj] of vertAdj.entries()) {
+      if (adj.length === 2) continue;
+      for (const eIdx of adj) {
+        if (!edges[eIdx].used) {
+          traceChain(eIdx, vk);
+        }
+      }
+    }
+
+    // Then trace remaining pure closed loops (every vertex has deg === 2)
+    for (let i = 0; i < edges.length; i++) {
+      if (!edges[i].used) {
+        traceChain(i, edges[i].uk);
+      }
+    }
+
+    // 3. Fit Bezier curves ONCE per shared chain!
+    for (let i = 0; i < chains.length; i++) {
+      const ch = chains[i];
+      ch.segs = fitChainToSegments(ch.pts, ch.isClosed, opts.smoothness);
+    }
+
+    // 4. Assemble directed chains into closed contours for each foreground region
+    // Each region r gets a list of directed chain uses: { chainId, forward, startV, endV, startDir, endDir }
+    const regionDirected = Array.from({ length: comps.length }, () => []);
+
+    const dirAngle = (pA, pB) => Math.atan2(pB.y - pA.y, pB.x - pA.x);
+
+    for (let i = 0; i < chains.length; i++) {
+      const ch = chains[i];
+      const m = ch.pts.length;
+      // Forward use has rRight on its right
+      if (ch.rRight >= 0) {
+        regionDirected[ch.rRight].push({
+          chainId: i,
+          forward: true,
+          isClosed: ch.isClosed,
+          startV: ch.startV,
+          endV: ch.endV,
+          outAngle: dirAngle(ch.pts[0], ch.pts[1 % m]),
+          inAngle: ch.isClosed ? 0 : dirAngle(ch.pts[m - 2], ch.pts[m - 1]),
+          used: false
+        });
+      }
+      // Backward use has rLeft on its right
+      if (ch.rLeft >= 0) {
+        regionDirected[ch.rLeft].push({
+          chainId: i,
+          forward: false,
+          isClosed: ch.isClosed,
+          startV: ch.endV,
+          endV: ch.startV,
+          outAngle: ch.isClosed ? 0 : dirAngle(ch.pts[m - 1], ch.pts[m - 2]),
+          inAngle: ch.isClosed ? 0 : dirAngle(ch.pts[1], ch.pts[0]),
+          used: false
+        });
+      }
+    }
+
+    // Compute overall foreground bounding box
+    let minX = w, minY = h, maxX = 0, maxY = 0;
+    for (const c of comps) {
+      if (c.minX < minX) minX = c.minX;
+      if (c.minY < minY) minY = c.minY;
+      if (c.maxX + 1 > maxX) maxX = c.maxX + 1;
+      if (c.maxY + 1 > maxY) maxY = c.maxY + 1;
+    }
+
+    // Helper: append a directed chain's segments to an SVG path builder
+    const fmt = (v) => {
+      const r = Math.round(v * 100) / 100;
+      return r === 0 ? '0' : String(r);
+    };
+
+    const appendChainSegs = (dParts, chain, forward, isFirstInLoop, offX, offY) => {
+      const segs = chain.segs;
+      if (!segs || segs.length === 0) return;
+      if (forward) {
+        if (isFirstInLoop) {
+          dParts.push(`M${fmt(segs[0].p0.x - offX)} ${fmt(segs[0].p0.y - offY)}`);
+        }
+        for (let k = 0; k < segs.length; k++) {
+          const s = segs[k];
+          if (s.type === 'L') {
+            dParts.push(`L${fmt(s.p3.x - offX)} ${fmt(s.p3.y - offY)}`);
+          } else {
+            dParts.push(`C${fmt(s.p1.x - offX)} ${fmt(s.p1.y - offY)} ${fmt(s.p2.x - offX)} ${fmt(s.p2.y - offY)} ${fmt(s.p3.x - offX)} ${fmt(s.p3.y - offY)}`);
+          }
+        }
+      } else {
+        const last = segs[segs.length - 1];
+        if (isFirstInLoop) {
+          dParts.push(`M${fmt(last.p3.x - offX)} ${fmt(last.p3.y - offY)}`);
+        }
+        for (let k = segs.length - 1; k >= 0; k--) {
+          const s = segs[k];
+          if (s.type === 'L') {
+            dParts.push(`L${fmt(s.p0.x - offX)} ${fmt(s.p0.y - offY)}`);
+          } else {
+            dParts.push(`C${fmt(s.p2.x - offX)} ${fmt(s.p2.y - offY)} ${fmt(s.p1.x - offX)} ${fmt(s.p1.y - offY)} ${fmt(s.p0.x - offX)} ${fmt(s.p0.y - offY)}`);
+          }
+        }
+      }
+    };
+
+    const pad = opts.trim ? Math.max(4, Math.round(Math.max(maxX - minX, maxY - minY) * 0.02)) : 0;
+    const viewX = opts.trim ? Math.max(0, minX - pad) : 0;
+    const viewY = opts.trim ? Math.max(0, minY - pad) : 0;
+    const viewW = opts.trim ? Math.min(w, maxX + pad) - viewX : w;
+    const viewH = opts.trim ? Math.min(h, maxY + pad) - viewY : h;
+
+    const regionPaths = [];
+
+    for (let r = 0; r < comps.length; r++) {
+      const uses = regionDirected[r];
+      if (uses.length === 0) continue;
+
+      const dParts = [];
+      // Build adjacency map startV -> list of open directed uses
+      const startMap = new Map();
+      for (const u of uses) {
+        if (u.isClosed) {
+          appendChainSegs(dParts, chains[u.chainId], u.forward, true, viewX, viewY);
+          dParts.push('Z');
+          u.used = true;
+        } else {
+          let arr = startMap.get(u.startV);
+          if (!arr) { arr = []; startMap.set(u.startV, arr); }
+          arr.push(u);
+        }
+      }
+
+      // Stitch open chains into closed loops
+      for (const startUse of uses) {
+        if (startUse.used) continue;
+        let cur = startUse;
+        let first = true;
+        let guard = 0;
+        while (cur && !cur.used && guard++ < 100000) {
+          cur.used = true;
+          appendChainSegs(dParts, chains[cur.chainId], cur.forward, first, viewX, viewY);
+          first = false;
+          if (cur.endV === startUse.startV) {
+            break;
+          }
+          const cands = startMap.get(cur.endV);
+          if (!cands) break;
+          let next = null;
+          let avail = [];
+          for (const c of cands) if (!c.used) avail.push(c);
+          if (avail.length === 1) {
+            next = avail[0];
+          } else if (avail.length > 1) {
+            // Diagonal pinch vertex: pick rightmost turn in screen coords (y-down => decreasing angle from backAngle)
+            const backAngle = cur.inAngle + Math.PI;
+            let bestTurn = Infinity;
+            for (const c of avail) {
+              let diff = (backAngle - c.outAngle) % (2 * Math.PI);
+              if (diff <= 1e-6) diff += 2 * Math.PI;
+              if (diff < bestTurn) {
+                bestTurn = diff;
+                next = c;
+              }
+            }
+          }
+          cur = next;
+        }
+        dParts.push('Z');
+      }
+
+      if (dParts.length > 0) {
+        regionPaths.push({
+          regionId: r,
+          colorIdx: comps[r].color,
+          area: comps[r].area,
+          d: dParts.join('')
+        });
+      }
+    }
+
+    // Sort regions largest -> smallest so smaller details sit cleanly above larger regions
+    regionPaths.sort((a, b) => b.area - a.area);
+
+    return {
+      paths: regionPaths,
+      viewBox: { x: 0, y: 0, w: Math.max(1, viewW), h: Math.max(1, viewH) }
+    };
+  }
+
+  /* =========================================================================
+   *  4. APPLICATION STATE & UI CONTROLLER
+   * ========================================================================= */
+  const state = {
+    img: null,
+    fileName: 'vectorized',
+    workW: 0,
+    workH: 0,
+    workRgba: null,
+    workGrad: null,
+    // Vectorization result cache (so color edits / hiding don't re-run tracing!)
+    palette: [],          // [{ hex, origHex, count, regions, hidden }]
+    vectorResult: null,   // { paths, viewBox }
+    manualBgToggles: [],  // [{ nx, ny }]
+    pickerMode: false,
+    zoom: 1,
+    viewMode: 'side',
+    bgStyle: 'checker',
+    wireframe: false,
+    svgString: '',
+    lastElapsedMs: 0
+  };
+
+  // DOM refs
+  const $ = (id) => document.getElementById(id);
+  const fileInput = $('fileInput');
+  const dropzone = $('dropzone');
+  const previewContainer = $('previewContainer');
+  const origCanvas = $('origCanvas');
+  const svgPreviewHost = $('svgPreviewHost');
+  const loadingBadge = $('loadingBadge');
+  const statsBar = $('statsBar');
+  const paletteList = $('paletteList');
+  const paletteCount = $('paletteCount');
+  const dragOverlay = $('dragOverlay');
+  const toastEl = $('toast');
+
+  const opts = {
+    autoRemoveBg: $('optAutoRemoveBg'),
+    trim: $('optTrim'),
+    autoColors: $('optAutoColors'),
+    colorCount: $('optColorCount'),
+    colorMerge: $('optColorMerge'),
+    smoothness: $('optSmoothness'),
+    minArea: $('optMinArea'),
+    antiHalo: $('optAntiHalo'),
+    antiSeam: $('optAntiSeam')
+  };
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  function getOptions() {
+    return {
+      autoRemoveBg: opts.autoRemoveBg.checked,
+      trim: opts.trim.checked,
+      autoColors: opts.autoColors.checked,
+      colorCount: parseInt(opts.colorCount.value, 10),
+      colorMerge: parseFloat(opts.colorMerge.value),
+      smoothness: parseFloat(opts.smoothness.value),
+      minArea: parseInt(opts.minArea.value, 10),
+      antiHalo: opts.antiHalo.checked,
+      antiSeam: opts.antiSeam.checked
+    };
+  }
+
+  function syncSliderLabels() {
+    $('valColorCount').textContent = opts.colorCount.value;
+    $('valColorMerge').textContent = parseFloat(opts.colorMerge.value).toFixed(1);
+    $('valSmoothness').textContent = parseFloat(opts.smoothness.value).toFixed(1);
+    $('valMinArea').textContent = opts.minArea.value;
+    const isAuto = opts.autoColors.checked;
+    opts.colorCount.disabled = isAuto;
+    opts.colorMerge.disabled = !isAuto;
+    $('ctrlColorCountWrap').style.opacity = isAuto ? '0.45' : '1';
+    $('ctrlColorMergeWrap').style.opacity = isAuto ? '1' : '0.45';
+  }
+
+  // Load image from File or Blob
+  function loadImageFile(file) {
+    if (!file || !file.type.startsWith('image/')) {
+      showToast('請上傳有效的圖片檔案（PNG / JPG / WebP / BMP）');
+      return;
+    }
+    const baseName = (file.name || 'image').replace(/\.[^.]+$/, '');
+    state.fileName = baseName;
+    state.manualBgToggles = [];
+    $('btnResetManualBg').style.display = 'none';
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        state.img = img;
+        prepareWorkingBitmap(img);
+        dropzone.style.display = 'none';
+        previewContainer.classList.add('visible');
+        enableImageActions(true);
+        state.zoom = 1;
+        applyZoom();
+        scheduleVectorize(10);
+      };
+      img.onerror = () => showToast('無法讀取此圖片檔案');
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function prepareWorkingBitmap(img) {
+    // Cap working size to 1200px on longest side for crisp quality + <300ms instant response
+    const MAX_DIM = 1200;
+    let w = img.naturalWidth, h = img.naturalHeight;
+    if (w > MAX_DIM || h > MAX_DIM) {
+      const scale = MAX_DIM / Math.max(w, h);
+      w = Math.round(w * scale);
+      h = Math.round(h * scale);
+    }
+    state.workW = w;
+    state.workH = h;
+
+    origCanvas.width = w;
+    origCanvas.height = h;
+    const ctx = origCanvas.getContext('2d', { willReadFrequently: true });
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+
+    const imgData = ctx.getImageData(0, 0, w, h);
+    state.workRgba = imgData.data;
+    state.workGrad = computeGradientMap(state.workRgba, w, h);
+  }
+
+  function enableImageActions(enabled) {
+    $('btnCopySvg').disabled = !enabled;
+    $('btnDownloadSvg').disabled = !enabled;
+    $('btnBgPicker').disabled = !enabled;
+    $('btnWireframe').disabled = !enabled;
+    $('btnZoomIn').disabled = !enabled;
+    $('btnZoomOut').disabled = !enabled;
+    $('btnZoomReset').disabled = !enabled;
+  }
+
+  let runTimer = null;
+  function scheduleVectorize(delay = 120) {
+    if (!state.workRgba) return;
+    clearTimeout(runTimer);
+    loadingBadge.classList.add('show');
+    runTimer = setTimeout(runVectorization, delay);
+  }
+
+  function runVectorization() {
+    if (!state.workRgba) return;
+    const t0 = performance.now();
+    const o = getOptions();
+    const { workRgba: rgba, workGrad: grad, workW: w, workH: h } = state;
+
+    // 1. Extract flat-color palette
+    const rawPalette = extractPalette(rgba, w, h, grad, o);
+
+    // 2. Quantize pixels
+    const labels = quantizePixels(rgba, w, h, rawPalette);
+
+    // 3. Anti-halo fringe elimination
+    if (o.antiHalo) {
+      removeAntiAliasingHalos(labels, rgba, grad, w, h, rawPalette);
+    }
+
+    // 4. Despeckle & edge smoothing
+    despeckleLabels(labels, w, h, o.minArea, rawPalette.length);
+    smoothLabelEdges(labels, w, h);
+
+    // 5. Smart outer background removal + manual magic-wand toggles
+    const fgLabels = applyBackgroundRemoval(labels, w, h, o.autoRemoveBg, state.manualBgToggles);
+
+    // 6. Topological shared-edge Bezier vectorization
+    const vectorResult = vectorizeRegions(fgLabels, w, h, rawPalette, o);
+
+    // Build palette metadata for surviving foreground colors
+    const colorArea = new Int32Array(rawPalette.length);
+    const colorRegions = new Int32Array(rawPalette.length);
+    let totalFgArea = 0;
+    for (const p of vectorResult.paths) {
+      colorArea[p.colorIdx] += p.area;
+      colorRegions[p.colorIdx]++;
+      totalFgArea += p.area;
+    }
+
+    state.palette = rawPalette.map((c, idx) => ({
+      idx,
+      hex: c.hex,
+      origHex: c.hex,
+      area: colorArea[idx],
+      pct: totalFgArea > 0 ? (colorArea[idx] / totalFgArea) * 100 : 0,
+      regions: colorRegions[idx],
+      hidden: false
+    }));
+    state.vectorResult = vectorResult;
+    state.lastElapsedMs = Math.round(performance.now() - t0);
+
+    renderPaletteUI();
+    rebuildSvgAndPreview();
+    loadingBadge.classList.remove('show');
+  }
+
+  function rebuildSvgAndPreview() {
+    if (!state.vectorResult) return;
+    const { paths, viewBox } = state.vectorResult;
+    const antiSeam = opts.antiSeam.checked;
+    const strokeW = Math.max(0.45, Math.min(1.0, Math.max(viewBox.w, viewBox.h) / 1400)).toFixed(2);
+
+    // Group visible paths by color (or render in descending area order while tagging data-color)
+    // Rendering in descending region area inside a clean <g> preserves overlap safety for small details,
+    // OR grouping by color sorted by total color area descending so Illustrator/Figma layers are super tidy!
+    // Let's group by color sorted by total color area descending, with paths inside sorted largest->smallest.
+    const visiblePalette = state.palette
+      .filter(c => c.regions > 0 && !c.hidden)
+      .sort((a, b) => b.area - a.area);
+
+    const byColor = new Map();
+    for (const c of visiblePalette) byColor.set(c.idx, []);
+    for (const p of paths) {
+      const list = byColor.get(p.colorIdx);
+      if (list) list.push(p);
+    }
+
+    let visiblePathCount = 0;
+    const lines = [];
+    lines.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewBox.w} ${viewBox.h}" width="${viewBox.w}" height="${viewBox.h}">`);
+
+    for (const c of visiblePalette) {
+      const list = byColor.get(c.idx);
+      if (!list || list.length === 0) continue;
+      const strokeAttr = antiSeam
+        ? ` stroke="${c.hex}" stroke-width="${strokeW}" stroke-linejoin="round"`
+        : '';
+      lines.push(`  <g data-color="${c.hex}" fill="${c.hex}" fill-rule="evenodd"${strokeAttr}>`);
+      for (const p of list) {
+        lines.push(`    <path d="${p.d}"/>`);
+        visiblePathCount++;
+      }
+      lines.push(`  </g>`);
+    }
+    lines.push(`</svg>`);
+
+    state.svgString = lines.join('\n');
+    svgPreviewHost.innerHTML = state.svgString;
+    applyZoom();
+
+    const kb = (new Blob([state.svgString]).size / 1024).toFixed(1);
+    statsBar.innerHTML = `
+      <span>尺寸 <b>${viewBox.w} × ${viewBox.h}</b></span>
+      <span>色系 <b>${visiblePalette.length}</b></span>
+      <span>區塊路徑 <b>${visiblePathCount}</b></span>
+      <span>大小 <b>${kb} KB</b></span>
+      <span>耗時 <b>${state.lastElapsedMs} ms</b></span>
+    `;
+  }
+
+  function renderPaletteUI() {
+    const active = state.palette.filter(c => c.regions > 0).sort((a, b) => b.area - a.area);
+    paletteCount.textContent = active.length;
+    if (active.length === 0) {
+      paletteList.innerHTML = '<div class="palette-empty">沒有偵測到前景色彩區塊</div>';
+      return;
+    }
+
+    paletteList.innerHTML = '';
+    for (const c of active) {
+      const item = document.createElement('div');
+      item.className = 'swatch-item' + (c.hidden ? ' hidden-color' : '');
+      item.innerHTML = `
+        <div class="swatch-color-wrap" style="background:${c.hex}" title="點擊更改此色塊顏色">
+          <input type="color" value="${c.hex}" />
+        </div>
+        <div class="swatch-info">
+          <div class="swatch-hex">${c.hex.toUpperCase()}</div>
+          <div class="swatch-meta">${c.regions} 個區塊 · ${c.pct.toFixed(1)}%</div>
+        </div>
+        <button class="swatch-eye" title="${c.hidden ? '顯示此顏色' : '隱藏此顏色'}">
+          ${c.hidden ? '已隱藏' : '顯示中'}
+        </button>
+      `;
+
+      const colorInput = item.querySelector('input[type="color"]');
+      const wrap = item.querySelector('.swatch-color-wrap');
+      const hexLabel = item.querySelector('.swatch-hex');
+      colorInput.addEventListener('input', (e) => {
+        c.hex = e.target.value;
+        wrap.style.background = c.hex;
+        hexLabel.textContent = c.hex.toUpperCase();
+        rebuildSvgAndPreview();
+      });
+
+      const eyeBtn = item.querySelector('.swatch-eye');
+      eyeBtn.addEventListener('click', () => {
+        c.hidden = !c.hidden;
+        renderPaletteUI();
+        rebuildSvgAndPreview();
+      });
+
+      paletteList.appendChild(item);
+    }
+  }
+
+  /* =========================================================================
+   *  5. INTERACTIONS & EVENT BINDINGS
+   * ========================================================================= */
+  // Presets
+  const PRESETS = {
+    cartoon: { autoColors: true, colorMerge: 10.5, smoothness: 1.4, minArea: 24, antiHalo: true, antiSeam: true },
+    logo:    { autoColors: true, colorMerge: 13.0, smoothness: 1.8, minArea: 36, antiHalo: true, antiSeam: true },
+    detailed:{ autoColors: true, colorMerge: 7.5,  smoothness: 0.9, minArea: 8,  antiHalo: true, antiSeam: true }
+  };
+
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const p = PRESETS[btn.dataset.preset];
+      opts.autoColors.checked = p.autoColors;
+      opts.colorMerge.value = p.colorMerge;
+      opts.smoothness.value = p.smoothness;
+      opts.minArea.value = p.minArea;
+      opts.antiHalo.checked = p.antiHalo;
+      opts.antiSeam.checked = p.antiSeam;
+      syncSliderLabels();
+      scheduleVectorize(20);
+    });
+  });
+
+  // Control change events
+  ['autoRemoveBg', 'trim', 'autoColors', 'antiHalo'].forEach(k => {
+    opts[k].addEventListener('change', () => {
+      syncSliderLabels();
+      scheduleVectorize(20);
+    });
+  });
+  opts.antiSeam.addEventListener('change', () => rebuildSvgAndPreview());
+
+  ['colorCount', 'colorMerge', 'smoothness', 'minArea'].forEach(k => {
+    opts[k].addEventListener('input', () => {
+      syncSliderLabels();
+      scheduleVectorize(150);
+    });
+  });
+
+  // Upload triggers
+  $('btnUpload').addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) {
+      loadImageFile(e.target.files[0]);
+      fileInput.value = '';
+    }
+  });
+
+  // Global drag & drop
+  let dragDepth = 0;
+  window.addEventListener('dragenter', (e) => {
+    e.preventDefault();
+    dragDepth++;
+    if (state.img) dragOverlay.classList.add('show');
+    else dropzone.classList.add('dragover');
+  });
+  window.addEventListener('dragleave', (e) => {
+    e.preventDefault();
+    dragDepth--;
+    if (dragDepth <= 0) {
+      dragDepth = 0;
+      dragOverlay.classList.remove('show');
+      dropzone.classList.remove('dragover');
+    }
+  });
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dragDepth = 0;
+    dragOverlay.classList.remove('show');
+    dropzone.classList.remove('dragover');
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) loadImageFile(file);
+  });
+
+  // Paste image (Ctrl+V)
+  window.addEventListener('paste', (e) => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const it of items) {
+      if (it.type.startsWith('image/')) {
+        loadImageFile(it.getAsFile());
+        break;
+      }
+    }
+  });
+
+  // Magic wand click-to-toggle background on original canvas
+  $('btnBgPicker').addEventListener('click', () => {
+    state.pickerMode = !state.pickerMode;
+    $('btnBgPicker').classList.toggle('active', state.pickerMode);
+    origCanvas.classList.toggle('picker-active', state.pickerMode);
+    $('pickerHint').style.display = state.pickerMode ? 'block' : 'none';
+    if (state.pickerMode && state.viewMode === 'svg') {
+      setViewMode('side');
+    }
+  });
+
+  origCanvas.addEventListener('click', (e) => {
+    if (!state.pickerMode || !state.workRgba) return;
+    const rect = origCanvas.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width;
+    const ny = (e.clientY - rect.top) / rect.height;
+    if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+    state.manualBgToggles.push({ nx, ny });
+    $('btnResetManualBg').style.display = 'inline-flex';
+    scheduleVectorize(10);
+  });
+
+  $('btnResetManualBg').addEventListener('click', () => {
+    state.manualBgToggles = [];
+    $('btnResetManualBg').style.display = 'none';
+    scheduleVectorize(10);
+  });
+
+  // View Mode Switch
+  function setViewMode(mode) {
+    state.viewMode = mode;
+    document.querySelectorAll('#viewModeSwitch button').forEach(b => {
+      b.classList.toggle('active', b.dataset.mode === mode);
+    });
+    previewContainer.classList.remove('mode-side', 'mode-svg', 'mode-orig');
+    previewContainer.classList.add('mode-' + mode);
+    $('origPane').style.display = mode === 'svg' ? 'none' : 'flex';
+    $('svgPane').style.display = mode === 'orig' ? 'none' : 'flex';
+  }
+  document.querySelectorAll('#viewModeSwitch button').forEach(btn => {
+    btn.addEventListener('click', () => setViewMode(btn.dataset.mode));
+  });
+
+  // Wireframe toggle
+  $('btnWireframe').addEventListener('click', () => {
+    state.wireframe = !state.wireframe;
+    $('btnWireframe').classList.toggle('active', state.wireframe);
+    svgPreviewHost.classList.toggle('wireframe', state.wireframe);
+  });
+
+  // Preview background switcher
+  document.querySelectorAll('.bg-dot').forEach(dot => {
+    dot.addEventListener('click', () => {
+      document.querySelectorAll('.bg-dot').forEach(d => d.classList.remove('active'));
+      dot.classList.add('active');
+      const bg = dot.dataset.bg;
+      const cls = bg === 'checker' ? 'checker-bg' : (bg === 'white' ? 'bg-white' : 'bg-dark');
+      [$('stageArea'), $('origPane'), $('svgPane')].forEach(el => {
+        el.classList.remove('checker-bg', 'bg-white', 'bg-dark');
+        el.classList.add(cls);
+      });
+    });
+  });
+
+  // Zoom controls
+  function applyZoom() {
+    $('zoomLabel').textContent = Math.round(state.zoom * 100) + '%';
+    const tf = state.zoom === 1 ? '' : `scale(${state.zoom})`;
+    origCanvas.style.transform = tf;
+    const svgEl = svgPreviewHost.querySelector('svg');
+    if (svgEl) svgEl.style.transform = tf;
+  }
+  $('btnZoomIn').addEventListener('click', () => { state.zoom = Math.min(5, state.zoom + 0.25); applyZoom(); });
+  $('btnZoomOut').addEventListener('click', () => { state.zoom = Math.max(0.25, state.zoom - 0.25); applyZoom(); });
+  $('btnZoomReset').addEventListener('click', () => { state.zoom = 1; applyZoom(); });
+
+  // Copy & Download SVG
+  $('btnCopySvg').addEventListener('click', async () => {
+    if (!state.svgString) return;
+    try {
+      await navigator.clipboard.writeText(state.svgString);
+      showToast('已複製 SVG 程式碼到剪貼簿！');
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = state.svgString;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('已複製 SVG 程式碼！');
+    }
+  });
+
+  $('btnDownloadSvg').addEventListener('click', () => {
+    if (!state.svgString) return;
+    const blob = new Blob([state.svgString], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${state.fileName}.svg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(`已下載 ${state.fileName}.svg`);
+  });
+
+  syncSliderLabels();
+})();
+</script>
+</body>
+</html>
